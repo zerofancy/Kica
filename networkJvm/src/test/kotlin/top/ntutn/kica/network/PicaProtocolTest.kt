@@ -98,6 +98,30 @@ class PicaProtocolTest {
     }
 
     @Test
+    fun loginAcceptsUsernameWithoutEmailFormat() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(
+                MockResponse().setHeader("content-type", "application/json")
+                    .setBody("""{"code":200,"data":{"token":"test-token"}}"""),
+            )
+            val repository = RealPicaRepository(
+                credentialStore = SessionCredentialStore(),
+                baseUrl = server.url("/").toString(),
+            )
+
+            val session = repository.login("reader_123", "password")
+
+            assertEquals("test-token", session.token)
+            assertEquals("reader_123", session.displayName)
+            // The API calls this field "email", but also accepts ordinary usernames.
+            assertEquals(
+                """{"email":"reader_123","password":"password"}""",
+                assertNotNull(server.takeRequest()).body.readUtf8(),
+            )
+        }
+    }
+
+    @Test
     fun loginReportsLogicalApiErrors() = runTest {
         MockWebServer().use { server ->
             server.enqueue(

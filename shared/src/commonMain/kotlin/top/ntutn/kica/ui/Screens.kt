@@ -26,7 +26,7 @@ internal fun LoginScreen(
     loginError: String?,
     onLogin: (String, String) -> Unit,
 ) {
-    var emailValue by rememberSaveable { mutableStateOf("") }
+    var usernameValue by rememberSaveable { mutableStateOf("") }
     // Credentials deliberately do not survive UI destruction or enter saved state.
     var passwordValue by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
@@ -36,8 +36,8 @@ internal fun LoginScreen(
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(Res.string.login_title), style = FluentTheme.typography.title)
                 FluentTextField(
-                    value = emailValue, onValueChange = { emailValue = it },
-                    label = { Text(stringResource(Res.string.email)) }, singleLine = true,
+                    value = usernameValue, onValueChange = { usernameValue = it },
+                    label = { Text(stringResource(Res.string.username)) }, singleLine = true,
                     enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 )
                 FluentTextField(
@@ -49,8 +49,8 @@ internal fun LoginScreen(
                 (validationError ?: loginError)?.let { Text(it, color = FluentTheme.colors.system.critical) }
                 FluentPrimaryButton(
                     onClick = {
-                        if (emailValue.isBlank() || passwordValue.isBlank()) validationError = enterCredentials
-                        else { validationError = null; onLogin(emailValue.trim(), passwordValue) }
+                        if (usernameValue.isBlank() || passwordValue.isBlank()) validationError = enterCredentials
+                        else { validationError = null; onLogin(usernameValue.trim(), passwordValue) }
                     },
                     enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 ) {
