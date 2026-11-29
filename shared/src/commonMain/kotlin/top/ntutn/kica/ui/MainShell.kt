@@ -1,9 +1,11 @@
 package top.ntutn.kica.ui
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
+import top.ntutn.kica.data.LibraryRepository
+import top.ntutn.kica.ui.store.TagActionStore
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -17,6 +19,48 @@ import top.ntutn.kica.resources.*
 import top.ntutn.kica.ui.navigation.SectionId
 import top.ntutn.kica.ui.state.WindowLayout
 import top.ntutn.kica.ui.state.classifyWindow
+
+@Composable
+private fun NavigationMenuItemScope.PickyModeSidebarToggle(
+    library: LibraryRepository,
+    actions: TagActionStore,
+    expanded: Boolean,
+) {
+    val settings by library.settings().collectAsState(initial = null)
+    val action by actions.state.collectAsState()
+    val label = stringResource(Res.string.picky_mode)
+    val failure = stringResource(Res.string.tags_save_failed)
+    val checked = settings?.pickyModeEnabled == true
+    val enabled = settings != null && !action.busy
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.semantics(mergeDescendants = true) {
+            contentDescription = label
+            role = Role.Switch
+            toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+        }) {
+            MenuItem(
+                selected = checked,
+                enabled = enabled,
+                onClick = { actions.setPickyModeEnabled(!checked) },
+                text = { Text(label) },
+                icon = { Icon(Icons.Regular.Filter, contentDescription = null) },
+                badge = if (expanded) {
+                    { Switcher(checked = checked, enabled = enabled,
+                        onCheckStateChange = actions::setPickyModeEnabled) }
+                } else null,
+            )
+        }
+        if (expanded && checked && settings?.allowedTags?.isEmpty() == true) {
+            Text(stringResource(Res.string.picky_mode_empty), style = FluentTheme.typography.caption,
+                modifier = Modifier.padding(start = 48.dp, end = 16.dp, bottom = 8.dp))
+        }
+        if (action.error != null) {
+            Text(if (expanded) failure else "!", color = FluentTheme.colors.system.critical,
+                modifier = Modifier.padding(start = if (expanded) 48.dp else 16.dp, end = 16.dp, bottom = 8.dp)
+                    .semantics { contentDescription = failure })
+        }
+    }
+}
 
 private data class SectionDestination(val id: SectionId, val label: StringResource, val icon: ImageVector)
 private val destinations = listOf(
@@ -32,6 +76,8 @@ private val destinations = listOf(
 internal fun MainShell(
     selected: SectionId,
     onSelect: (SectionId) -> Unit,
+    library: LibraryRepository,
+    tagActions: TagActionStore,
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -64,6 +110,9 @@ internal fun MainShell(
                 }
             },
             footerItems = {
+                item(key = "picky-mode-toggle") {
+                    PickyModeSidebarToggle(library, tagActions, expanded = navigation.expanded)
+                }
                 val destination = destinations.last()
                 menuItem(
                     selected = selected == destination.id,

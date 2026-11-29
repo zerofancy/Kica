@@ -17,6 +17,7 @@ import top.ntutn.kica.model.ComicSummary
 import top.ntutn.kica.resources.*
 import top.ntutn.kica.ui.component.FluentTextButton
 import top.ntutn.kica.ui.screen.TagBlockDialog
+import top.ntutn.kica.ui.screen.PickyModeDialog
 
 internal val LocalTagResolver = staticCompositionLocalOf<ComicTagResolver?> { null }
 internal val LocalTagLibrary = staticCompositionLocalOf<LibraryRepository?> { null }
@@ -29,6 +30,7 @@ internal data class ComicFilterState(
     val stale: Boolean,
     val retry: () -> Unit,
     val uncheckedIds: Set<String> = emptySet(),
+    val allowRevealHidden: Boolean = false,
 ) {
     fun reason(comicId: String) = when (comicId) {
         in hiddenIds -> Res.string.tags_blocked
@@ -53,14 +55,14 @@ internal fun rememberComicFilter(
     var retry by remember { mutableIntStateOf(0) }
     val eligible = comics.distinctBy(ComicSummary::id)
         .filter { comic -> comic.categories.none { it in settings.blockedCategories } }
-    val candidates = if (settings.blockedTags.isEmpty()) eligible else eligible.take(verificationLimit)
+    val candidates = if (settings.requiresTagVerification) eligible.take(verificationLimit) else eligible
     val unchecked = eligible.drop(candidates.size).map { it.id }.toSet()
     val requestKey = candidates.map { it.id to it.tags }
     val resolved = remember(library, resolver) { mutableStateMapOf<Pair<String, List<String>?>, ResolvedTags>() }
     val attempts = remember(library, resolver) { mutableMapOf<Pair<String, List<String>?>, Int>() }
     val started = remember(resolved) { kotlin.time.Clock.System.now().toEpochMilliseconds() }
-    LaunchedEffect(requestKey, settings.blockedTags.isNotEmpty(), retry, resolver) {
-        if (settings.blockedTags.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(requestKey, settings.requiresTagVerification, retry, resolver) {
+        if (!settings.requiresTagVerification) return@LaunchedEffect
         coroutineScope {
             candidates.forEach { comic ->
                 val key = comic.id to comic.tags
@@ -72,17 +74,15 @@ internal fun rememberComicFilter(
             }
         }
     }
-    val blockedKeys = settings.blockedTags.map(::tagKey).toSet()
     val hidden = comics.filter { it.categories.any(settings.blockedCategories::contains) }.map { it.id }.toMutableSet()
     val unknown = mutableSetOf<String>()
     var pending = 0
     var stale = false
     val visible = candidates.mapNotNull { comic ->
-        if (blockedKeys.isEmpty()) return@mapNotNull comic
         val result = resolved[comic.id to comic.tags]
         val freshUpdate = updates[comic.id]?.takeIf { it.verifiedAt >= started }
-        val tags = freshUpdate?.tags ?: result?.tags
-        stale = stale || (freshUpdate == null && result?.stale == true)
+        val tags = if (settings.requiresTagVerification) freshUpdate?.tags ?: result?.tags else comic.tags
+        stale = stale || (settings.requiresTagVerification && freshUpdate == null && result?.stale == true)
         if (comicVisibility(comic, settings, tags) == ComicVisibility.UNKNOWN) {
             unknown += comic.id
             if (result == null) pending++
@@ -94,7 +94,8 @@ internal fun rememberComicFilter(
             comic.copy(tags = tags)
         }
     }
-    return ComicFilterState(visible, hidden, unknown, pending, stale, { retry++ }, unchecked)
+    return ComicFilterState(visible, hidden, unknown, pending, stale, { retry++ }, unchecked,
+        allowRevealHidden = !settings.pickyModeEnabled)
 }
 
 @Composable
@@ -105,8 +106,9 @@ internal fun ComicFilterNotice(
     onToggleHidden: () -> Unit = {},
 ) {
     var manage by remember { mutableStateOf(false) }
+    var managePicky by remember { mutableStateOf(false) }
     val settings by library.settings().collectAsState(initial = AppSettings())
-    if (state.hiddenIds.isNotEmpty() || state.unknownIds.isNotEmpty() || state.stale || settings.blockedTags.isNotEmpty()) {
+    if (state.hiddenIds.isNotEmpty() || state.unknownIds.isNotEmpty() || state.stale || settings.blockedTags.isNotEmpty() || settings.pickyModeEnabled) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (state.hiddenIds.isNotEmpty()) Text(stringResource(Res.string.tags_hidden, state.hiddenIds.size))
             if (state.pending > 0) Text(stringResource(Res.string.tags_pending, state.pending))
@@ -116,9 +118,16 @@ internal fun ComicFilterNotice(
                 FluentTextButton(onClick = state.retry) { Text(stringResource(Res.string.tags_retry)) }
             }
             if (state.stale) Text(stringResource(Res.string.tags_stale))
-            if (showHidden != null && (state.hiddenIds.isNotEmpty() || state.unknownIds.isNotEmpty() || state.uncheckedIds.isNotEmpty())) {
+            if (state.allowRevealHidden && showHidden != null && (state.hiddenIds.isNotEmpty() || state.unknownIds.isNotEmpty() || state.uncheckedIds.isNotEmpty())) {
                 FluentTextButton(onClick = onToggleHidden) {
                     Text(stringResource(if (showHidden) Res.string.tags_hide_hidden else Res.string.tags_show_hidden))
+                }
+            }
+            if (settings.pickyModeEnabled) {
+                Text(stringResource(Res.string.picky_mode_active))
+                if (settings.allowedTags.isEmpty()) Text(stringResource(Res.string.picky_mode_empty))
+                FluentTextButton(onClick = { managePicky = true }) {
+                    Text(stringResource(Res.string.picky_mode_manage, settings.allowedTags.size))
                 }
             }
             FluentTextButton(onClick = { manage = true }) {
@@ -127,4 +136,5 @@ internal fun ComicFilterNotice(
         }
     }
     if (manage) TagBlockDialog(library) { manage = false }
+    if (managePicky) PickyModeDialog(library) { managePicky = false }
 }

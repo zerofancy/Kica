@@ -1,0 +1,13 @@
+<resources>
+    <string name="picky_mode">挑剔模式</string>
+    <string name="picky_mode_manage">挑剔模式（%1$d 个标签）</string>
+    <string name="picky_mode_hint">开启后，只显示命中任意一个指定标签的作品。标签采用完整匹配，忽略首尾空格与大小写；原有标签及分类屏蔽仍优先生效。</string>
+    <string name="picky_mode_empty">尚未添加允许标签。开启挑剔模式后，所有作品都会被过滤。</string>
+    <string name="picky_mode_active">挑剔模式已开启：仅显示命中允许标签的作品。</string>
+    <string name="picky_mode_unknown">标签待确认或获取失败的作品暂不显示，可重试核验。</string>
+    <string name="picky_mode_remove">移除</string>
+    <string name="picky_mode_tag_add">加入到挑剔模式</string>
+    <string name="picky_mode_tag_remove">从挑剔模式移除</string>
+    <string name="picky_mode_clear">清空允许标签</string>
+    <string name="picky_mode_clear_confirm">确定清空所有允许标签吗？如果挑剔模式已开启，清空后将不显示任何作品。</string>
+</resources>

@@ -21,6 +21,8 @@ import top.ntutn.kica.ui.screen.PatternLockScreen
 import top.ntutn.kica.ui.screen.ReaderScreen
 import top.ntutn.kica.ui.state.LocalTitleTranslationService
 import top.ntutn.kica.ui.theme.KicaFluentTheme
+import top.ntutn.kica.ui.store.TagActionStore
+import top.ntutn.kica.ui.store.store
 
 /** Rendering only: navigation and page lifetimes belong to the platform-owned root. */
 @Composable
@@ -114,7 +116,8 @@ private fun MainContent(main: MainComponent, onLogout: () -> Unit) {
             }
             if (page.route is AppRoute.Reader) render()
             else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                MainShell(section.id, main::selectSection, render)
+                val tagActions = remember(page) { page.store { TagActionStore(page.services.library) } }
+                MainShell(section.id, main::selectSection, page.services.library, tagActions, render)
             }
         }
     }

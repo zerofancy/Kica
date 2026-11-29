@@ -10,7 +10,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.ntutn.kica.data.LibraryRepository
 import top.ntutn.kica.model.AppSettings
@@ -33,7 +32,7 @@ class AiOperationOptionsComponent(context: ComponentContext, library: LibraryRep
             mutable.value = mutable.value.copy(busy = true, error = null)
             scope.launch {
                 try {
-                    library.updateSettings(library.settings().first().copy(aiOperationEnabled = enabled))
+                    library.updateSettings { it.copy(aiOperationEnabled = enabled) }
                     mutable.value = mutable.value.copy(pendingPolicy = AiPolicyRequest(++nextRequest, enabled))
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { mutable.value = mutable.value.copy(error = "设置保存失败，请重试") }

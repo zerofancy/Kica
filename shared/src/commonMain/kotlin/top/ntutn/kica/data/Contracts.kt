@@ -52,7 +52,11 @@ interface LibraryRepository {
     suspend fun upsertDownload(task: DownloadTask)
     suspend fun removeDownload(id: String)
     suspend fun updateSettings(settings: AppSettings)
+    /** Atomically transforms the latest settings; transform must be side-effect free. */
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings)
     suspend fun updateBlockedTags(transform: (Set<String>) -> Set<String>)
+    /** Atomically updates only pickyModeEnabled and allowedTags; transform must be side-effect free. */
+    suspend fun updatePickyMode(transform: (AppSettings) -> AppSettings)
     suspend fun tagMetadata(comicId: String): TagMetadata?
     suspend fun saveTagMetadata(metadata: TagMetadata)
     suspend fun clearCache()

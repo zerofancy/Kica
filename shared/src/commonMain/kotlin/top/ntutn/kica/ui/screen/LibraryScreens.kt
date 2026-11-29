@@ -95,7 +95,7 @@ internal fun HistoryScreen(store: top.ntutn.kica.ui.store.LibraryStore, library:
     val visibleLimit = options.visibleLimit
     val filter = rememberComicFilter(historyItems.map { it.comic }, library, verificationLimit = visibleLimit)
     AutoVerifyLibrary(listState, filter) { store.verifyMore() }
-    val showHidden = options.showHidden
+    val showHidden = options.showHidden && filter.allowRevealHidden
     val visibleIds = filter.visible.map { it.id }.toSet()
     val visible = historyItems.filter { showHidden || it.comic.id in visibleIds }
     top.ntutn.kica.ui.component.PreserveListAnchor(listState, visible.map { it.comic.id }, ready = filter.pending == 0)
@@ -155,7 +155,7 @@ internal fun DownloadsScreen(
     val visibleLimit = options.visibleLimit
     val filter = rememberComicFilter(tasks.map { it.comic }, library, verificationLimit = visibleLimit)
     AutoVerifyLibrary(listState, filter) { store.verifyMore() }
-    val showHidden = options.showHidden
+    val showHidden = options.showHidden && filter.allowRevealHidden
     val visibleIds = filter.visible.map { it.id }.toSet()
     val visible = tasks.filter { showHidden || it.comic.id in visibleIds }
     top.ntutn.kica.ui.component.PreserveListAnchor(listState, visible.map { it.id }, ready = filter.pending == 0)

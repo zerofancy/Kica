@@ -3,7 +3,6 @@ package top.ntutn.kica.ui.store
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -88,7 +87,7 @@ internal class SettingsStore(
     fun update(transform: (AppSettings) -> AppSettings) = execute {
         mutex.withLock {
             mutableSaving.value = true
-            try { services.library.updateSettings(transform(services.library.settings().first())) }
+            try { services.library.updateSettings(transform) }
             finally { mutableSaving.value = false }
         }
     }

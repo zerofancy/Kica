@@ -121,6 +121,7 @@ internal fun SettingsScreen(
         operationError?.let { Text(it, color = FluentTheme.colors.system.critical) }
         ThemeSettingsCard(store)
         TagBlockSettingsEntry(library)
+        PickyModeSettingsEntry(library)
         SettingCard(stringResource(Res.string.lock_screen)) {
             Text(
                 stringResource(Res.string.lock_screen_description),

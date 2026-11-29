@@ -22,6 +22,13 @@ class InMemoryLibraryRepository : LibraryRepository {
         settingsState.update { it.copy(blockedTags = transform(it.blockedTags)) }
     }
 
+    override suspend fun updatePickyMode(transform: (AppSettings) -> AppSettings) {
+        settingsState.update { current ->
+            val updated = transform(current)
+            current.copy(pickyModeEnabled = updated.pickyModeEnabled, allowedTags = updated.allowedTags)
+        }
+    }
+
     override suspend fun tagMetadata(comicId: String): TagMetadata? {
         val metadata = tagsCache.remove(comicId) ?: return null
         tagsCache[comicId] = metadata
@@ -85,6 +92,10 @@ class InMemoryLibraryRepository : LibraryRepository {
 
     override suspend fun updateSettings(settings: AppSettings) {
         settingsState.value = settings
+    }
+
+    override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        settingsState.update(transform)
     }
 
     override suspend fun clearCache() {

@@ -34,9 +34,9 @@ class AiOperationOptionsComponentTest {
     fun activityRecreationRetainsInFlightWriteWithoutRetainingActivityCallbacks() = navigationTest { scheduler ->
         val gate = CompletableDeferred<Unit>()
         val delayed = object : LibraryRepository by library {
-            override suspend fun updateSettings(settings: AppSettings) {
+            override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
                 gate.await()
-                library.updateSettings(settings)
+                library.updateSettings(transform)
             }
         }
         val original = host()
@@ -55,7 +55,7 @@ class AiOperationOptionsComponentTest {
     @Test
     fun failedSettingsWriteDoesNotPublishPolicyRequest() = navigationTest {
         val failed = object : LibraryRepository by library {
-            override suspend fun updateSettings(settings: AppSettings) { error("write failed") }
+            override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) { error("write failed") }
         }
         val component = AiOperationOptionsComponent(host().context(), failed)
         component.setEnabled(true)

@@ -21,6 +21,9 @@ all `top.ntutn.kica`.
 - Recommendations, random comics, categories, rankings, search, and favorites
 - Comic details, episodes, favorite and like actions
 - Complete, interactive tags with keyword search, copying, and persistent local blocking
+- Optional picky mode: Settings → 挑剔模式; only list comics matching any allowed tag
+  (whole-tag, case-insensitive matching). Unknown tags stay hidden until verified;
+  an empty allowlist hides all comics, and category/tag blocks still take priority.
 - History and per-episode reading progress
 - Vertical, paged left-to-right, paged right-to-left, and desktop double-page
   reading modes with zoom

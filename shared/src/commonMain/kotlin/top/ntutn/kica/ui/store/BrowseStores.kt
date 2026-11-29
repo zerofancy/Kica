@@ -1,6 +1,5 @@
 package top.ntutn.kica.ui.store
 
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,8 +81,7 @@ internal class DiscoverStore(private val services: AppServices, period: RankPeri
         }
     }
     fun updateBlocked(mutableCategories: Set<String>) { scope.launch {
-        val current = services.library.settings().first()
-        services.library.updateSettings(current.copy(blockedCategories = mutableCategories))
+        services.library.updateSettings { it.copy(blockedCategories = mutableCategories) }
     } }
     fun refresh() {
         loadRanking(mutableSelected.value)

@@ -5,6 +5,8 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -29,6 +31,7 @@ class SqlLibraryRepository(
 ) : LibraryRepository {
     private val queries = database.kicaQueries
     private val tagQueries = database.tagCacheQueries
+    private val transactionMutex = Mutex()
 
     override suspend fun tagMetadata(comicId: String): TagMetadata? = withContext(Dispatchers.Default) {
         val row = tagQueries.selectTags(comicId).executeAsOneOrNull() ?: return@withContext null
@@ -38,20 +41,25 @@ class SqlLibraryRepository(
     }
 
     override suspend fun saveTagMetadata(metadata: TagMetadata): Unit = withContext(Dispatchers.Default) {
-        tagQueries.transaction {
-            tagQueries.upsertTags(
-                metadata.comicId, json.encodeToString(metadata.tags), metadata.verifiedAt,
-                kotlin.time.Clock.System.now().toEpochMilliseconds(),
-            )
-            tagQueries.trimTags()
+        transactionMutex.withLock {
+            tagQueries.transaction {
+                tagQueries.upsertTags(
+                    metadata.comicId, json.encodeToString(metadata.tags), metadata.verifiedAt,
+                    kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                )
+                tagQueries.trimTags()
+            }
         }
     }
 
     override suspend fun updateBlockedTags(transform: (Set<String>) -> Set<String>) {
-        queries.transaction {
-            val current = queries.selectSetting(SETTINGS_KEY).executeAsOneOrNull()
-                ?.let { json.decodeFromString<AppSettings>(it) } ?: AppSettings()
-            queries.upsertSetting(SETTINGS_KEY, json.encodeToString(current.copy(blockedTags = transform(current.blockedTags))))
+        updateSettings { it.copy(blockedTags = transform(it.blockedTags)) }
+    }
+
+    override suspend fun updatePickyMode(transform: (AppSettings) -> AppSettings) {
+        updateSettings { current ->
+            val updated = transform(current)
+            current.copy(pickyModeEnabled = updated.pickyModeEnabled, allowedTags = updated.allowedTags)
         }
     }
 
@@ -176,17 +184,30 @@ class SqlLibraryRepository(
     }
 
     override suspend fun updateSettings(settings: AppSettings) {
-        queries.upsertSetting(SETTINGS_KEY, json.encodeToString(settings))
+        updateSettings { settings }
+    }
+
+    override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        // JDBC uses one connection; transactions alone do not serialize different coroutine threads.
+        transactionMutex.withLock {
+            queries.transaction {
+                val current = queries.selectSetting(SETTINGS_KEY).executeAsOneOrNull()
+                    ?.let { json.decodeFromString<AppSettings>(it) } ?: AppSettings()
+                queries.upsertSetting(SETTINGS_KEY, json.encodeToString(transform(current)))
+            }
+        }
     }
 
     override suspend fun clearCache() {
-        queries.transaction {
-            queries.clearCache()
-            queries.deleteSetting(RECOMMENDATIONS_CACHE_KEY)
-            queries.deleteSetting(RANDOM_COMICS_CACHE_KEY)
-            queries.deleteSetting(CATEGORIES_CACHE_KEY)
-            queries.clearTitleTranslationCache()
-            tagQueries.clearTags()
+        transactionMutex.withLock {
+            queries.transaction {
+                queries.clearCache()
+                queries.deleteSetting(RECOMMENDATIONS_CACHE_KEY)
+                queries.deleteSetting(RANDOM_COMICS_CACHE_KEY)
+                queries.deleteSetting(CATEGORIES_CACHE_KEY)
+                queries.clearTitleTranslationCache()
+                tagQueries.clearTags()
+            }
         }
     }
 

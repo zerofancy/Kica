@@ -168,6 +168,8 @@ data class AppSettings(
     val blockedCategories: Set<String> = emptySet(),
     val blockedTags: Set<String> = emptySet(),
     val aiOperationEnabled: Boolean = false,
+    val pickyModeEnabled: Boolean = false,
+    val allowedTags: Set<String> = emptySet(),
 )
 
 sealed interface LoadState<out T> {

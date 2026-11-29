@@ -31,12 +31,19 @@ data class ResolvedTags(val tags: List<String>?, val stale: Boolean = false)
 
 enum class ComicVisibility { VISIBLE, BLOCKED, UNKNOWN }
 
+/** Whether tag-dependent rules can require verification of a comic's unknown tags. */
+val AppSettings.requiresTagVerification: Boolean
+    get() = if (pickyModeEnabled) allowedTags.isNotEmpty() else blockedTags.isNotEmpty()
+
 fun comicVisibility(comic: ComicSummary, settings: AppSettings, tags: List<String>? = comic.tags): ComicVisibility {
     if (comic.categories.any(settings.blockedCategories::contains)) return ComicVisibility.BLOCKED
-    if (settings.blockedTags.isEmpty()) return ComicVisibility.VISIBLE
+    if (settings.pickyModeEnabled && settings.allowedTags.isEmpty()) return ComicVisibility.BLOCKED
+    if (!settings.requiresTagVerification) return ComicVisibility.VISIBLE
     if (tags == null) return ComicVisibility.UNKNOWN
-    val keys = settings.blockedTags.map(::tagKey).toSet()
-    return if (tags.any { tagKey(it) in keys }) ComicVisibility.BLOCKED else ComicVisibility.VISIBLE
+    val keys = tags.map(::tagKey).toSet()
+    if (settings.blockedTags.any { tagKey(it) in keys }) return ComicVisibility.BLOCKED
+    if (settings.pickyModeEnabled && settings.allowedTags.none { tagKey(it) in keys }) return ComicVisibility.BLOCKED
+    return ComicVisibility.VISIBLE
 }
 
 class ComicTagResolver(

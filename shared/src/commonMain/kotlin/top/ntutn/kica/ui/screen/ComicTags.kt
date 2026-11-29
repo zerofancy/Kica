@@ -112,6 +112,7 @@ internal fun ComicTags(
     }
     selected?.let { tag ->
         val blocked = tagKey(tag) in blockedKeys
+        val allowed = settings.allowedTags.any { tagKey(it) == tagKey(tag) }
         TagDialog(tag, closeMenu) {
             FluentButton(onClick = { selected = null; selector = false; onSearch(tag) }) {
                 Text(stringResource(Res.string.tags_search))
@@ -135,6 +136,9 @@ internal fun ComicTags(
                     else current + tag
                 }
             }) { Text(stringResource(if (blocked) Res.string.tags_unblock else Res.string.tags_block)) }
+            FluentButton(enabled = !busy, onClick = { actions.setPickyTag(tag, included = !allowed) }) {
+                Text(stringResource(if (allowed) Res.string.picky_mode_tag_remove else Res.string.picky_mode_tag_add))
+            }
             feedback?.let { Text(it) }
         }
     }
