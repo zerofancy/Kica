@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import top.ntutn.kica.ui.modal.LocalModalInteractionState
 import top.ntutn.kica.ui.modal.ModalOwner
 import androidx.compose.ui.window.DialogProperties
@@ -33,7 +34,6 @@ import kotlin.time.Instant
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.PlatformVerticalScrollbar
 import top.ntutn.kica.ui.component.FluentButton
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressBar
 import top.ntutn.kica.ui.component.FluentTextButton
@@ -122,7 +122,7 @@ private fun UpdateDialog(owner: ModalOwner, onDismiss: () -> Unit, content: @Com
 
 @Composable
 internal fun UpdateDialogSurface(content: @Composable ColumnScope.() -> Unit) {
-    FluentCard(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+    AppDialogSurface(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
         val scroll = rememberScrollState()
         Box(Modifier.heightIn(max = 640.dp)) {
             Column(

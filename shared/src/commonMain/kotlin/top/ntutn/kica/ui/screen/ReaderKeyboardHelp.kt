@@ -1,6 +1,5 @@
 package top.ntutn.kica.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import androidx.compose.ui.window.DialogProperties
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Text
@@ -49,7 +49,6 @@ import top.ntutn.kica.resources.reader_keys_rtl
 import top.ntutn.kica.resources.reader_keys_vertical
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.PlatformVerticalScrollbar
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentTextButton
 
 @Composable
@@ -60,7 +59,7 @@ internal fun ReaderKeyboardHelp(mode: ReaderMode, onDismiss: () -> Unit) {
         val scroll = rememberScrollState()
         var scrollFocused by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { closeFocus.requestFocus() }
-        FluentCard(Modifier.widthIn(max = 620.dp).background(FluentTheme.colors.background.solid.base, FluentTheme.shapes.overlay)) {
+        AppDialogSurface(Modifier.widthIn(max = 620.dp)) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(Res.string.reader_keyboard), style = FluentTheme.typography.subtitle)
                 Box(Modifier.weight(1f, fill = false).heightIn(max = 440.dp)) {

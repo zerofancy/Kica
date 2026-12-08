@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import androidx.compose.ui.window.DialogProperties
 import io.github.composefluent.component.Text
 import org.jetbrains.compose.resources.stringResource
@@ -28,7 +29,7 @@ internal fun TagDialog(title: String, onDismiss: () -> Unit, content: @Composabl
         PlatformBackHandler(true, onDismiss)
         BoxWithConstraints {
         val height = maxHeight * 0.9f
-        FluentCard {
+        AppDialogSurface {
             val scroll = rememberScrollState()
             Box(Modifier.heightIn(max = height)) {
             Column(

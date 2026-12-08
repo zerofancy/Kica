@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Text
 import org.jetbrains.compose.resources.stringResource
@@ -32,7 +33,7 @@ internal fun ModelDownloadConfirmationDialog(
 ) {
     AppDialog(onDismissRequest = onDismiss) {
         PlatformBackHandler(enabled = true, onBack = onDismiss)
-        FluentCard(Modifier.width(440.dp)) {
+        AppDialogSurface(Modifier.width(440.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     stringResource(Res.string.download_translation_model),

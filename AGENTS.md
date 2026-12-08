@@ -7,6 +7,13 @@
 - 新增或修改 `LazyColumn`、`LazyRow`、`LazyVerticalGrid`、`verticalScroll`、`horizontalScroll` 等滚动实现时，必须同步检查并实现桌面端滚动条。
 - 移动端可以继续使用触摸手势，不强制显示滚动条；分页器等具有明确翻页语义的组件不视为普通滚动区域。
 
+## 弹窗与浮层
+
+- 所有业务弹窗和弹出式浮层必须通过 `top.ntutn.kica.ui.modal` 中的公共窗口组件 `AppDialog` / `AppPopup` 展示，禁止在业务页面直接调用 Compose 原生 `Dialog` 或 `Popup`。
+- 弹窗内容面板统一使用 `AppDialogSurface`，右键菜单、提示浮层和悬浮横幅等浮层容器统一使用 `AppOverlaySurface`。
+- 禁止将 `FluentCard` / `Card` 直接作为弹窗或浮层的背景容器，也不要在业务页面手写或硬编码浅/深色弹窗底色；`Card` 默认 `Layer` 背景为半透明，仅适用于垫在不透明页面底板（如 `Mica`）上的页内卡片。
+- 新增或修改弹窗与浮层时，须保证亮/暗色主题下的不透明可读性，并确保 `ModalWindowArchitectureTest` 与 `ModalSurfaceRenderTest` 通过。
+
 ## Android FileProvider 路径安全
 
 - `FileProvider` 的路径配置必须遵循最小权限原则，只允许公开业务实际需要共享的具体子目录。

@@ -35,13 +35,13 @@ import top.ntutn.kica.resources.lock_password_mismatch
 import top.ntutn.kica.resources.lock_password_too_short
 import top.ntutn.kica.resources.lock_set_password
 import top.ntutn.kica.resources.lock_unlock
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressRing
 import top.ntutn.kica.ui.component.FluentTextButton
 import top.ntutn.kica.ui.component.FluentTextField
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 
 @Composable
 internal fun LockScreen(
@@ -132,7 +132,7 @@ internal fun LockSettingsDialog(
     PlatformBackHandler(enabled = true, onBack = onDismiss)
 
     AppDialog(onDismissRequest = onDismiss) {
-        FluentCard(Modifier.width(400.dp)) {
+        AppDialogSurface(Modifier.width(400.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     setPasswordTitle,

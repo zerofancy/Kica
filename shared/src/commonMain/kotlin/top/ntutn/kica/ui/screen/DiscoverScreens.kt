@@ -1,10 +1,7 @@
 package top.ntutn.kica.ui.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import coil3.compose.AsyncImage
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Icon
@@ -276,33 +273,13 @@ private fun CategoryFilterDialog(
     onDismiss: () -> Unit,
 ) {
     val settingsSnapshot by library.settings().collectAsState(initial = AppSettings())
-    val scope = rememberCoroutineScope()
     val empty = stringResource(Res.string.empty)
-    val systemDark = isSystemInDarkTheme()
-    val useDarkTheme = remember(settingsSnapshot.theme, systemDark) {
-        when (settingsSnapshot.theme) {
-            top.ntutn.kica.model.ThemePreference.LIGHT -> false
-            top.ntutn.kica.model.ThemePreference.DARK -> true
-            top.ntutn.kica.model.ThemePreference.SYSTEM -> systemDark
-        }
-    }
-    val panelBackground = if (useDarkTheme) Color(0xFF202020) else Color(0xFFFAFAFA)
-    val panelBorder = if (useDarkTheme) Color(0xFF4A4A4A) else Color(0xFFC8C8C8)
     AppDialog(onDismissRequest = onDismiss) {
         PlatformBackHandler(enabled = true, onBack = onDismiss)
-        Box(
+        AppDialogSurface(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .background(
-                    color = panelBackground,
-                    shape = RoundedCornerShape(8.dp),
-                )
-                .border(
-                    width = 1.dp,
-                    color = panelBorder,
-                    shape = RoundedCornerShape(8.dp),
-                ),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),

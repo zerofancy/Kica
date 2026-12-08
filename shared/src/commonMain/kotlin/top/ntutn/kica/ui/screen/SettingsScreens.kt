@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Switcher
 import io.github.composefluent.component.Text
@@ -71,7 +72,6 @@ import top.ntutn.kica.resources.translation_model_loading
 import top.ntutn.kica.resources.translation_model_missing
 import top.ntutn.kica.resources.translation_model_ready
 import top.ntutn.kica.ui.component.FluentButton
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentChip
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressBar
@@ -368,7 +368,7 @@ internal fun SettingsScreen(
     if (showClearLockDialog) {
         AppDialog(onDismissRequest = { showClearLockDialog = false }) {
             PlatformBackHandler(enabled = true, onBack = { showClearLockDialog = false })
-            FluentCard(Modifier.width(360.dp)) {
+            AppDialogSurface(Modifier.width(360.dp)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
                         stringResource(Res.string.lock_clear_password_confirm),

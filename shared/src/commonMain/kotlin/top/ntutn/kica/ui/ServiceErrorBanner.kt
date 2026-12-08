@@ -11,12 +11,12 @@ import io.github.composefluent.component.Text
 import org.jetbrains.compose.resources.stringResource
 import top.ntutn.kica.resources.Res
 import top.ntutn.kica.resources.retry
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentPrimaryButton
+import top.ntutn.kica.ui.modal.AppOverlaySurface
 
 @Composable
 internal fun ServiceErrorBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    FluentCard(modifier) {
+    AppOverlaySurface(modifier) {
         Row(
             Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,

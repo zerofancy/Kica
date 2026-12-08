@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 import androidx.compose.ui.window.DialogProperties
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Text
@@ -45,7 +46,6 @@ import top.ntutn.kica.resources.retry
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.PlatformVerticalScrollbar
 import top.ntutn.kica.ui.component.FluentButton
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressRing
 import top.ntutn.kica.ui.component.FluentTextButton
@@ -135,7 +135,7 @@ private fun ReaderProgressDialog(
         val continueFocus = remember { FocusRequester() }
         val scroll = rememberScrollState()
         LaunchedEffect(Unit) { continueFocus.requestFocus() }
-        FluentCard(Modifier.widthIn(max = 480.dp).background(FluentTheme.colors.background.solid.base, FluentTheme.shapes.overlay)) {
+        AppDialogSurface(Modifier.widthIn(max = 480.dp)) {
             // Include actions in the scroll area so even very small windows keep every action reachable.
             Box(Modifier.padding(24.dp).heightIn(max = 440.dp)) {
                 Column(

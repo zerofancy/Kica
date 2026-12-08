@@ -47,10 +47,10 @@ import top.ntutn.kica.resources.lock_pattern_again
 import top.ntutn.kica.resources.lock_pattern_incorrect
 import top.ntutn.kica.resources.lock_pattern_mismatch
 import top.ntutn.kica.resources.lock_set_pattern
-import top.ntutn.kica.ui.component.FluentCard
 import top.ntutn.kica.ui.component.FluentTextButton
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.modal.AppDialog
+import top.ntutn.kica.ui.modal.AppDialogSurface
 private const val GRID_SIZE = 3
 private const val DOT_COUNT = GRID_SIZE * GRID_SIZE
 
@@ -285,7 +285,7 @@ internal fun PatternLockSettingsDialog(
     PlatformBackHandler(enabled = true, onBack = onDismiss)
 
     AppDialog(onDismissRequest = onDismiss) {
-        FluentCard(Modifier.width(340.dp)) {
+        AppDialogSurface(Modifier.width(340.dp)) {
             Column(
                 Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

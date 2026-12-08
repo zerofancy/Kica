@@ -1,6 +1,5 @@
 package top.ntutn.kica.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -18,11 +17,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import top.ntutn.kica.ui.modal.AppPopup
 import androidx.compose.ui.window.PopupProperties
-import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.Text
-import io.github.composefluent.surface.Card
 import org.jetbrains.compose.resources.stringResource
 import top.ntutn.kica.model.PageRef
 import top.ntutn.kica.resources.Res
@@ -30,6 +26,8 @@ import top.ntutn.kica.resources.copy
 import top.ntutn.kica.resources.save
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.component.FluentTextButton
+import top.ntutn.kica.ui.modal.AppOverlaySurface
+import top.ntutn.kica.ui.modal.AppPopup
 
 internal data class ImageContextMenuState(
     val page: PageRef,
@@ -56,11 +54,10 @@ internal fun ReaderImageContextMenu(
             Modifier
                 .width(IntrinsicSize.Min),
         ) {
-            Card(
+            AppOverlaySurface(
                 modifier = Modifier
                     .width(IntrinsicSize.Min)
-                    .padding(4.dp)
-                    .background(FluentTheme.colors.background.solid.base, RoundedCornerShape(8.dp)),
+                    .padding(4.dp),
                 shape = RoundedCornerShape(8.dp),
             ) {
                 val menuFocus = remember { FocusRequester() }
@@ -94,7 +91,7 @@ internal fun ReaderToast(toastMessage: String) {
             .padding(bottom = 48.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Card(
+        AppOverlaySurface(
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = RoundedCornerShape(12.dp),
         ) {
