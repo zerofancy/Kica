@@ -42,6 +42,8 @@ internal data class ReaderUiState(
     val episodeId: String,
     val episodes: List<Episode> = emptyList(),
     val comic: ComicDetail? = null,
+    val fallbackComicTitle: String? = null,
+    val fallbackEpisodeTitles: Map<String, String> = emptyMap(),
     val pages: LoadState<List<PageRef>> = LoadState.Loading,
     val mode: ReaderMode = ReaderMode.VERTICAL,
     val fit: PageFit = PageFit.WIDTH,
@@ -49,7 +51,14 @@ internal data class ReaderUiState(
     val chapterChanging: Boolean = false,
     val layoutGeneration: Int = 0,
     val adjusted: Boolean = false,
-)
+) {
+    val comicTitle: String?
+        get() = comic?.title?.takeIf { it.isNotBlank() } ?: fallbackComicTitle
+
+    val episodeTitle: String?
+        get() = episodes.firstOrNull { it.id == episodeId }?.title?.takeIf { it.isNotBlank() }
+            ?: fallbackEpisodeTitles[episodeId]
+}
 
 /** Entry-owned reads; session-owned writes. No component, navigation callback or platform shell. */
 internal class ReaderStore(
@@ -109,7 +118,12 @@ internal class ReaderStore(
             try {
                 val episodes = repository.episodes(comicId)
                 if (!destroyed) update { copy(episodes = episodes) }
-            } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val fallback = loadFallbackEpisodeTitles()
+                if (!destroyed && fallback.isNotEmpty()) update { copy(fallbackEpisodeTitles = fallback) }
+            }
         }
         scope.launch {
             try {
@@ -123,9 +137,38 @@ internal class ReaderStore(
                         writer.save(accepted, comic.toSummary(), title)
                     }
                 }
-            } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val fallback = loadFallbackComicTitle()
+                if (!destroyed && fallback != null) update { copy(fallbackComicTitle = fallback) }
+            }
         }
         if (entry.state is ReaderEntryState.Ready) loadPages() else readEntry()
+    }
+
+    private suspend fun loadFallbackComicTitle(): String? = try {
+        library.downloads().first().firstOrNull { it.comic.id == comicId }?.comic?.title?.takeIf { it.isNotBlank() }
+            ?: library.history().first().firstOrNull { it.comic.id == comicId }?.comic?.title?.takeIf { it.isNotBlank() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun loadFallbackEpisodeTitles(): Map<String, String> = try {
+        buildMap {
+            library.history().first()
+                .filter { it.comic.id == comicId && it.episodeTitle.isNotBlank() }
+                .forEach { put(it.episodeId, it.episodeTitle) }
+            library.downloads().first()
+                .filter { it.comic.id == comicId && it.episode.title.isNotBlank() }
+                .forEach { put(it.episode.id, it.episode.title) }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyMap()
     }
 
     fun retryEntry() { if (entry.state == ReaderEntryState.Failed) readEntry() }

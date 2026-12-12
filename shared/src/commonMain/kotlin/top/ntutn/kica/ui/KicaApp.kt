@@ -30,6 +30,7 @@ fun KicaApp(
     root: RootComponent,
     updateActions: top.ntutn.kica.update.UpdateHostActions = top.ntutn.kica.update.UpdateHostActions(),
     foreground: Boolean = true,
+    onWindowTitleChange: (String) -> Unit = {},
 ) {
     val state by root.state.collectAsState()
     val slot by root.main.subscribeAsState()
@@ -39,9 +40,16 @@ fun KicaApp(
     val sections = main?.sections?.subscribeAsState()?.value
     val section = sections?.let { it.items[it.selectedIndex].instance }
     val stack = section?.stack?.subscribeAsState()?.value
-    val reader = stack?.active?.instance?.route is AppRoute.Reader && !state.locked
+    val reader = stack?.active?.instance?.route is AppRoute.Reader && !state.locked &&
+        !state.restoring && !state.loggingOut && state.sessionKey != null
 
     val modalInteractions = top.ntutn.kica.ui.modal.rememberModalInteractionState()
+    val windowTitleController = remember { WindowTitleController() }
+    val effectiveWindowTitle = if (reader) windowTitleController.title else DEFAULT_WINDOW_TITLE
+    val currentOnWindowTitleChange by rememberUpdatedState(onWindowTitleChange)
+    LaunchedEffect(effectiveWindowTitle) {
+        currentOnWindowTitleChange(effectiveWindowTitle)
+    }
     val updateReady = foreground && !state.restoring && !state.locked && !state.loggingOut
     LaunchedEffect(root.updates, updateReady) {
         if (updateReady) root.updates?.automaticCheck()
@@ -51,6 +59,7 @@ fun KicaApp(
         top.ntutn.kica.ui.update.LocalUpdateStore provides root.updates,
         top.ntutn.kica.ui.component.LocalSettingsAboutContent provides { top.ntutn.kica.ui.update.UpdateSettings() },
         top.ntutn.kica.ui.modal.LocalModalInteractionState provides modalInteractions,
+        LocalWindowTitleController provides windowTitleController,
         LocalTitleTranslationService provides services.translation,
         LocalTagResolver provides tagResolver,
         LocalTagLibrary provides services.library,

@@ -44,6 +44,7 @@ import top.ntutn.kica.network.JvmTitleTranslationModelStore
 import top.ntutn.kica.network.RealPicaRepository
 import top.ntutn.kica.resources.Res
 import top.ntutn.kica.resources.kica_icon
+import top.ntutn.kica.ui.DEFAULT_WINDOW_TITLE
 import top.ntutn.kica.ui.KicaApp
 
 fun main() {
@@ -113,12 +114,13 @@ private fun ApplicationScope.KicaDesktopApp() {
         }
     }
     var foreground by remember { mutableStateOf(false) }
+    var windowTitle by remember { mutableStateOf(DEFAULT_WINDOW_TITLE) }
     LaunchedEffect(windowState.isMinimized) {
         if (windowState.isMinimized) lifecycle.stop() else lifecycle.resume()
     }
     Window(
         onCloseRequest = closeGracefully,
-        title = "Kica",
+        title = windowTitle,
         icon = painterResource(Res.drawable.kica_icon),
         state = windowState,
     ) {
@@ -163,6 +165,7 @@ private fun ApplicationScope.KicaDesktopApp() {
             root,
             foreground = foreground && !windowState.isMinimized,
             updateActions = UpdateHostActions(exitForManualInstall = closeGracefully),
+            onWindowTitleChange = { windowTitle = it },
         )
     }
 }

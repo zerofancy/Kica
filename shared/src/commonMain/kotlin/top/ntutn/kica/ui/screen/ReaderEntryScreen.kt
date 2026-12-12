@@ -43,12 +43,16 @@ import top.ntutn.kica.resources.reader_progress_message
 import top.ntutn.kica.resources.reader_progress_title
 import top.ntutn.kica.resources.reader_start_over
 import top.ntutn.kica.resources.retry
+import top.ntutn.kica.ui.DEFAULT_WINDOW_TITLE
 import top.ntutn.kica.ui.PlatformBackHandler
 import top.ntutn.kica.ui.PlatformVerticalScrollbar
+import top.ntutn.kica.ui.WindowTitleEffect
 import top.ntutn.kica.ui.component.FluentButton
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressRing
 import top.ntutn.kica.ui.component.FluentTextButton
+import top.ntutn.kica.ui.formatReaderWindowTitle
+import top.ntutn.kica.ui.state.translatedTitle
 
 @Composable
 internal fun ReaderScreen(page: PageComponent, onBack: () -> Unit) {
@@ -72,6 +76,13 @@ internal fun ReaderScreen(page: PageComponent, onBack: () -> Unit) {
 @Composable
 internal fun ReaderStoreScreen(store: ReaderStore, platformServices: PlatformServices, onBack: () -> Unit) {
     val ui by store.state.collectAsState()
+    val displayComicTitle = ui.comicTitle?.let { translatedTitle(it) }
+    val windowTitle = if (ui.entry == ReaderEntryState.Cancelled) {
+        DEFAULT_WINDOW_TITLE
+    } else {
+        formatReaderWindowTitle(displayComicTitle, ui.episodeTitle)
+    }
+    WindowTitleEffect(windowTitle)
     val token = remember(store) { Any() }
     var attached by remember(store, token) { mutableStateOf(false) }
     DisposableEffect(store, token) {
@@ -111,7 +122,7 @@ internal fun ReaderStoreScreen(store: ReaderStore, platformServices: PlatformSer
             }
             if (state is ReaderEntryState.Choice) {
                 ReaderProgressDialog(
-                    title = ui.episodes.firstOrNull { it.id == ui.episodeId }?.title ?: ui.episodeId,
+                    title = ui.episodeTitle ?: ui.episodeId,
                     page = state.progress.pageIndex.toLong() + 1,
                     onContinue = { store.choose(true) },
                     onStartOver = { store.choose(false) },
