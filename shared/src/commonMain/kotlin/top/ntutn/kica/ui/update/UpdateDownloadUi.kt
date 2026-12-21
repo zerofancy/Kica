@@ -21,6 +21,7 @@ import top.ntutn.kica.ui.component.FluentButton
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressBar
 import top.ntutn.kica.ui.component.FluentTextButton
+import top.ntutn.kica.update.UpdateDirectInstallState
 import top.ntutn.kica.update.UpdateDownloadState
 import top.ntutn.kica.update.UpdateHostActions
 import top.ntutn.kica.update.UpdateInstallResult
@@ -29,7 +30,13 @@ import top.ntutn.updater.DownloadProgress
 import top.ntutn.updater.DownloadedFile
 
 @Composable
-internal fun UpdateDownloadContent(store: UpdateStore, state: UpdateDownloadState, actions: UpdateHostActions) {
+internal fun UpdateDownloadContent(
+    store: UpdateStore,
+    state: UpdateDownloadState,
+    directInstall: UpdateDirectInstallState = UpdateDirectInstallState.Idle,
+    actions: UpdateHostActions,
+    onViewInstallStatus: () -> Unit = {},
+) {
     when (state) {
         UpdateDownloadState.Idle -> Unit
         is UpdateDownloadState.Downloading -> {
@@ -38,7 +45,10 @@ internal fun UpdateDownloadContent(store: UpdateStore, state: UpdateDownloadStat
             FluentButton(onClick = store::cancelDownload) { Text("取消下载") }
         }
         is UpdateDownloadState.Finalizing -> {
-            Text(if (store.info.android) "正在校验并保存…" else "正在校验并移到系统下载目录…")
+            Text(
+                if (store.info.android || store.info.directDesktopInstall) "正在校验并保存…"
+                else "正在校验并移到系统下载目录…",
+            )
             FluentProgressBar(Modifier.fillMaxWidth())
             Text("正在完成文件交付，请稍候；关闭提示不会中断保存。", style = FluentTheme.typography.caption)
         }
@@ -46,7 +56,108 @@ internal fun UpdateDownloadContent(store: UpdateStore, state: UpdateDownloadStat
             Text(state.error.message, color = FluentTheme.colors.system.critical)
             RetryButton("重试下载或保存", state.error.retryAt, onClick = store::retryDownload)
         }
-        is UpdateDownloadState.Completed -> CompletedDownloadContent(store, state.file, actions)
+        is UpdateDownloadState.Completed -> {
+            if (store.info.directDesktopInstall) DirectDesktopInstallContent(store, directInstall, actions)
+            else CompletedDownloadContent(store, state.file, actions, onViewInstallStatus)
+        }
+    }
+}
+
+@Composable
+internal fun DirectDesktopInstallContent(
+    store: UpdateStore,
+    directInstall: UpdateDirectInstallState,
+    actions: UpdateHostActions,
+) {
+    val scope = rememberCoroutineScope()
+    var openingFolder by remember(directInstall) { mutableStateOf(false) }
+    var openFolderFailed by remember(directInstall) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (directInstall) {
+            is UpdateDirectInstallState.Installed -> {
+                Text("更新已安装", style = FluentTheme.typography.bodyStrong)
+                Text("已安装 ${directInstall.packageName} (${directInstall.installedVersion})，请退出当前应用后重新启动。")
+                FluentPrimaryButton(onClick = actions.exitForManualInstall, modifier = Modifier.fillMaxWidth()) {
+                    Text("退出应用")
+                }
+                FluentTextButton(onClick = store::dismiss) { Text("稍后退出") }
+            }
+            is UpdateDirectInstallState.SavedToDownloads -> {
+                Text("安装包已保存到系统下载目录", style = FluentTheme.typography.bodyStrong)
+                Text(directInstall.message)
+                SelectionContainer { Text(directInstall.savedPath) }
+                if (openFolderFailed) {
+                    Text("无法打开下载目录，请手动前往该路径安装。", color = FluentTheme.colors.system.critical)
+                }
+                FluentPrimaryButton(
+                    onClick = {
+                        if (openingFolder) return@FluentPrimaryButton
+                        val directory = parentDirectoryPath(directInstall.savedPath)
+                        if (directory == null) {
+                            openFolderFailed = true
+                            return@FluentPrimaryButton
+                        }
+                        openingFolder = true
+                        openFolderFailed = false
+                        scope.launch {
+                            try {
+                                openFolderFailed = !actions.openDirectory(directory)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                openFolderFailed = true
+                            } finally {
+                                openingFolder = false
+                            }
+                        }
+                    },
+                    enabled = !openingFolder,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (openingFolder) "正在打开…" else "打开下载目录") }
+                FluentButton(onClick = actions.exitForManualInstall, modifier = Modifier.fillMaxWidth()) {
+                    Text("退出并手动安装")
+                }
+                FluentTextButton(onClick = store::dismiss) { Text("稍后安装") }
+            }
+            UpdateDirectInstallState.Installing -> {
+                Text("正在安装更新…", style = FluentTheme.typography.bodyStrong)
+                FluentProgressBar(Modifier.fillMaxWidth())
+                Text(
+                    "请在系统认证窗口中确认权限，安装完成前请勿强行中断。",
+                    style = FluentTheme.typography.caption,
+                )
+            }
+            UpdateDirectInstallState.Idle,
+            UpdateDirectInstallState.Cancelled,
+            is UpdateDirectInstallState.Failed -> {
+                Text("安装包下载完成", style = FluentTheme.typography.bodyStrong)
+                Text(
+                    "点击安装后会请求系统权限完成 DEB 包更新；若环境不支持提权，将自动保存到系统下载目录。",
+                    style = FluentTheme.typography.caption,
+                )
+                if (directInstall == UpdateDirectInstallState.Cancelled) {
+                    Text("已取消安装认证，可重新点击安装更新。")
+                } else if (directInstall is UpdateDirectInstallState.Failed) {
+                    Text(directInstall.message, color = FluentTheme.colors.system.critical)
+                    if (directInstall.fileMissing) {
+                        FluentButton(onClick = store::redownload) { Text("重新下载安装包") }
+                    }
+                }
+                FluentPrimaryButton(onClick = store::startDirectInstall, modifier = Modifier.fillMaxWidth()) {
+                    Text("安装更新")
+                }
+                FluentTextButton(onClick = store::dismiss) { Text("稍后安装") }
+            }
+        }
+    }
+}
+
+private fun parentDirectoryPath(filePath: String): String? {
+    val index = maxOf(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
+    return when {
+        index < 0 -> null
+        index == 0 -> "/"
+        else -> filePath.substring(0, index)
     }
 }
 
@@ -60,7 +171,12 @@ private fun DownloadProgressContent(progress: DownloadProgress) {
 }
 
 @Composable
-internal fun CompletedDownloadContent(store: UpdateStore, file: DownloadedFile, actions: UpdateHostActions) {
+internal fun CompletedDownloadContent(
+    store: UpdateStore,
+    file: DownloadedFile,
+    actions: UpdateHostActions,
+    onViewInstallStatus: () -> Unit = {},
+) {
     // Scope belongs to the foreground dialog, never to the retained Store/Activity container.
     // Lock/background/dismissal removes it and cancels APK preparation before dispatch.
     val scope = rememberCoroutineScope()
@@ -68,6 +184,7 @@ internal fun CompletedDownloadContent(store: UpdateStore, file: DownloadedFile, 
     var permissionRequired by remember(file) { mutableStateOf(false) }
     var feedback by remember(file) { mutableStateOf<String?>(null) }
     var missingFile by remember(file) { mutableStateOf(false) }
+    val sessionPending = store.info.android && actions.installSession?.state?.terminal == false
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (store.info.android) "安装包下载完成" else "安装包已保存到系统下载目录", style = FluentTheme.typography.bodyStrong)
         if (!store.info.android) {
@@ -86,6 +203,10 @@ internal fun CompletedDownloadContent(store: UpdateStore, file: DownloadedFile, 
         }
         FluentPrimaryButton(
             onClick = {
+                if (sessionPending) {
+                    onViewInstallStatus()
+                    return@FluentPrimaryButton
+                }
                 busy = true
                 feedback = null
                 scope.launch {
@@ -118,7 +239,12 @@ internal fun CompletedDownloadContent(store: UpdateStore, file: DownloadedFile, 
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (busy) "正在准备…" else if (store.info.android) "安装更新" else "退出并手动安装")
+            Text(when {
+                busy -> "正在准备…"
+                sessionPending -> "查看安装状态"
+                store.info.android -> "安装更新"
+                else -> "退出并手动安装"
+            })
         }
         FluentTextButton(onClick = store::dismiss, enabled = !busy) {
             Text("稍后安装")

@@ -49,6 +49,7 @@ class UpdateStore(
     val state: StateFlow<UpdateState> = mutableState.asStateFlow()
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    private var directInstallJob: Job? = null
     private var pendingExport: Pair<UpdateRelease, DownloadedFile>? = null
     private var manualCheck = false
     private var checkDismissed = false
@@ -66,7 +67,7 @@ class UpdateStore(
 
     fun automaticCheck() = action {
         if (info.enabled && runtime.autoCheckEnabled.value && !state.value.downloading &&
-            runtime.claimAutomaticCheck()
+            !state.value.installingDirectly && runtime.claimAutomaticCheck()
         ) startCheck(manual = false)
     }
 
@@ -74,7 +75,8 @@ class UpdateStore(
 
     private fun startCheck(manual: Boolean) {
         // Retain a verified file/release until explicit redownload; a recheck must not hide recovery UI.
-        if (state.value.downloading || downloadJob != null || pendingExport != null ||
+        if (state.value.downloading || state.value.installingDirectly || downloadJob != null ||
+            directInstallJob != null || pendingExport != null ||
             state.value.download is UpdateDownloadState.Completed
         ) {
             if (manual) showNow()
@@ -136,6 +138,7 @@ class UpdateStore(
                         available = result.release,
                         feedback = null,
                         download = if (previous == result.release) it.download else UpdateDownloadState.Idle,
+                        directInstall = if (previous == result.release) it.directInstall else UpdateDirectInstallState.Idle,
                         dialogVisible = it.dialogVisible || (!checkDismissed &&
                             (manualCheck || result.release.key() !in dismissedReleases)),
                     )
@@ -159,12 +162,64 @@ class UpdateStore(
 
     /** User requested a fresh copy (e.g. the completed file was removed externally). */
     fun redownload() = action {
-        if (state.value.checking || downloadJob != null ||
-            state.value.download !is UpdateDownloadState.Completed
+        if (state.value.checking || downloadJob != null || directInstallJob != null ||
+            state.value.installingDirectly || state.value.download !is UpdateDownloadState.Completed
         ) return@action
         pendingExport = null
-        mutableState.update { it.copy(download = UpdateDownloadState.Idle) }
+        mutableState.update {
+            it.copy(download = UpdateDownloadState.Idle, directInstall = UpdateDirectInstallState.Idle)
+        }
         startDownload() // Never deletes an exported user-owned file.
+    }
+
+    /** Runs direct desktop installation (e.g. Linux DEB via pkexec) on Store scope so focus loss never cancels it. */
+    fun startDirectInstall() = action {
+        val snapshot = state.value
+        val completed = snapshot.download as? UpdateDownloadState.Completed ?: return@action
+        if (!info.enabled || !info.directDesktopInstall || snapshot.checking || snapshot.downloading ||
+            directInstallJob != null || snapshot.installingDirectly ||
+            snapshot.directInstall is UpdateDirectInstallState.Installed ||
+            snapshot.directInstall is UpdateDirectInstallState.SavedToDownloads
+        ) return@action
+        mutableState.update {
+            it.copy(dialogVisible = true, directInstall = UpdateDirectInstallState.Installing)
+        }
+        directInstallJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                if (!completed.file.exists()) {
+                    mutableState.update {
+                        it.copy(directInstall = UpdateDirectInstallState.Failed("安装包已不存在，请重新下载。", fileMissing = true))
+                    }
+                    return@launch
+                }
+                val result = runtime.installDownloaded(completed.file)
+                mutableState.update {
+                    it.copy(directInstall = when (result) {
+                        is UpdateDirectInstallResult.Installed ->
+                            UpdateDirectInstallState.Installed(result.packageName, result.installedVersion)
+                        UpdateDirectInstallResult.Cancelled -> UpdateDirectInstallState.Cancelled
+                        is UpdateDirectInstallResult.SavedToDownloads ->
+                            UpdateDirectInstallState.SavedToDownloads(result.savedPath, result.fileName, result.message)
+                        is UpdateDirectInstallResult.Failed ->
+                            UpdateDirectInstallState.Failed(result.message, result.fileMissing)
+                    })
+                }
+            } catch (cancelled: CancellationException) {
+                mutableState.update {
+                    if (it.directInstall is UpdateDirectInstallState.Installing) {
+                        it.copy(directInstall = UpdateDirectInstallState.Idle)
+                    } else it
+                }
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.update {
+                    it.copy(directInstall = UpdateDirectInstallState.Failed("系统安装未完成，请稍后重试。"))
+                }
+            } finally {
+                directInstallJob = null
+            }
+        }
+        directInstallJob?.start()
     }
 
     private fun startDownload() {
@@ -262,7 +317,7 @@ class UpdateStore(
     fun browserDownload() = action {
         val snapshot = state.value
         val release = snapshot.available ?: return@action
-        if (!info.enabled || snapshot.browserOpening || snapshot.downloading) return@action
+        if (!info.enabled || snapshot.browserOpening || snapshot.downloading || snapshot.installingDirectly) return@action
         val previous = (snapshot.feedback as? UpdateFeedback.Failure)?.error
         if (coolingDown(previous?.retryAt)) return@action
         mutableState.update { it.copy(browserOpening = true) }

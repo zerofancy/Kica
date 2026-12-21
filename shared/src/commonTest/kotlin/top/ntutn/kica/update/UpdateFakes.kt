@@ -33,11 +33,18 @@ internal val testRelease = UpdateRelease(
     descriptionMarkdown = null,
 )
 
-internal class FakeUpdateRuntime(enabled: Boolean = true) : UpdateRuntime {
-    override val info = UpdateAppInfo(3, "0.1.3", "Windows X86_64 exe", false, enabled, "开发版本禁用更新。")
+internal class FakeUpdateRuntime(
+    enabled: Boolean = true,
+    directDesktopInstall: Boolean = false,
+) : UpdateRuntime {
+    override val info = UpdateAppInfo(
+        3, "0.1.3", if (directDesktopInstall) "Linux / X86_64 / deb" else "Windows X86_64 exe",
+        false, enabled, "开发版本禁用更新。", directDesktopInstall = directDesktopInstall,
+    )
     var checks = 0
     var downloads = 0
     var exports = 0
+    var installCalls = 0
     var browserCalls = 0
     var closes = 0
     var deletes = 0
@@ -45,6 +52,9 @@ internal class FakeUpdateRuntime(enabled: Boolean = true) : UpdateRuntime {
     var checkBlock: suspend () -> UpdateCheckResult = { UpdateCheckResult.Available(testRelease) }
     var downloadBlock: suspend ((DownloadProgress) -> Unit) -> DownloadResult = { DownloadResult.Completed(FakeUpdateFile()) }
     var exportBlock: suspend (DownloadedFile) -> DownloadedFile = { it }
+    var installBlock: suspend (DownloadedFile) -> UpdateDirectInstallResult = {
+        UpdateDirectInstallResult.Installed("kica", "0.1.4")
+    }
     var browserBlock: suspend () -> BrowserOpenResult = { BrowserOpenResult.Dispatched }
     override val autoCheckEnabled = MutableStateFlow(true)
     var preferenceBlock: suspend (Boolean) -> Unit = { autoCheckEnabled.value = it }
@@ -68,6 +78,10 @@ internal class FakeUpdateRuntime(enabled: Boolean = true) : UpdateRuntime {
     override suspend fun setAutoCheckEnabled(enabled: Boolean) { preferenceBlock(enabled) }
     override fun claimAutomaticCheck(): Boolean = if (claimed) false else { claimed = true; true }
     override suspend fun exportDownload(file: DownloadedFile): DownloadedFile { exports++; return exportBlock(file) }
+    override suspend fun installDownloaded(file: DownloadedFile): UpdateDirectInstallResult {
+        installCalls++
+        return installBlock(file)
+    }
     override suspend fun close() { closes++ }
 }
 

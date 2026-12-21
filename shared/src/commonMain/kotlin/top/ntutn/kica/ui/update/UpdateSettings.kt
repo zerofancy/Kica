@@ -40,6 +40,7 @@ internal fun UpdateSettings() {
         FluentButton(onClick = store::check, enabled = !state.checking && !state.downloading) {
             Text(when {
                 state.checking -> "正在检查…"
+                state.installingDirectly -> "查看安装进度"
                 state.download is UpdateDownloadState.Completed -> "查看已下载的更新"
                 else -> "检查更新"
             })

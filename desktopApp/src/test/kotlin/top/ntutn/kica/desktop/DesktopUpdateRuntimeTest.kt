@@ -6,6 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import top.ntutn.kica.update.UpdateDirectInstallResult
+import top.ntutn.updater.LinuxDebFallbackReason
+import top.ntutn.updater.LinuxDebInstallError
+import top.ntutn.updater.LinuxDebInstallResult
 
 class DesktopUpdateRuntimeTest {
     @Test
@@ -33,5 +37,33 @@ class DesktopUpdateRuntimeTest {
         } finally {
             Files.walk(directory).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
         }
+    }
+
+    @Test
+    fun linuxDebInstallResultMappingPreservesOutcomesAndFileMissingFlag() {
+        assertEquals(
+            UpdateDirectInstallResult.Installed("kica", "0.1.7"),
+            mapLinuxDebInstallResult(LinuxDebInstallResult.Installed("kica", "0.1.7")),
+        )
+        assertEquals(
+            UpdateDirectInstallResult.Cancelled,
+            mapLinuxDebInstallResult(LinuxDebInstallResult.Cancelled),
+        )
+        val saved = mapLinuxDebInstallResult(
+            LinuxDebInstallResult.SavedToDownloads("/home/test/Downloads/kica.deb", "kica.deb", LinuxDebFallbackReason.ElevationUnavailable),
+        ) as UpdateDirectInstallResult.SavedToDownloads
+        assertEquals("/home/test/Downloads/kica.deb", saved.savedPath)
+        assertTrue(saved.message.contains("认证代理"))
+
+        val missing = mapLinuxDebInstallResult(
+            LinuxDebInstallResult.Failed(LinuxDebInstallError.FileUnavailable),
+        ) as UpdateDirectInstallResult.Failed
+        assertTrue(missing.fileMissing)
+
+        val exitFailed = mapLinuxDebInstallResult(
+            LinuxDebInstallResult.Failed(LinuxDebInstallError.InstallFailed, exitCode = 100),
+        ) as UpdateDirectInstallResult.Failed
+        assertFalse(exitFailed.fileMissing)
+        assertTrue(exitFailed.message.contains("100"))
     }
 }

@@ -28,12 +28,17 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogParent
 import java.awt.AWTException
+import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.Robot
 import java.awt.Toolkit
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import org.jetbrains.compose.resources.painterResource
 import top.ntutn.kica.data.DefaultTitleTranslationService
 import top.ntutn.kica.data.SqlTitleTranslationCache
@@ -164,10 +169,38 @@ private fun ApplicationScope.KicaDesktopApp() {
         KicaApp(
             root,
             foreground = foreground && !windowState.isMinimized,
-            updateActions = UpdateHostActions(exitForManualInstall = closeGracefully),
+            updateActions = UpdateHostActions(
+                exitForManualInstall = closeGracefully,
+                openDirectory = ::openDesktopDirectory,
+            ),
             onWindowTitleChange = { windowTitle = it },
         )
     }
+}
+
+private suspend fun openDesktopDirectory(directoryPath: String): Boolean = runInterruptible(Dispatchers.IO) {
+    val directory = File(directoryPath)
+    if (!directory.isDirectory) return@runInterruptible false
+    val openedByAwt = runCatching {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) false
+        else {
+            Desktop.getDesktop().open(directory)
+            true
+        }
+    }.getOrDefault(false)
+    if (openedByAwt) return@runInterruptible true
+    if (!System.getProperty("os.name").equals("Linux", ignoreCase = true)) return@runInterruptible false
+    runCatching {
+        val process = ProcessBuilder("xdg-open", directory.absolutePath)
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+        try {
+            process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0
+        } finally {
+            if (process.isAlive) process.destroy()
+        }
+    }.getOrDefault(false)
 }
 
 private fun applicationDataDirectory(): Path {

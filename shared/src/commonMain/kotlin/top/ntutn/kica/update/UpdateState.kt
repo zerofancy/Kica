@@ -12,11 +12,15 @@ data class UpdateState(
     val feedback: UpdateFeedback? = null,
     val dialogVisible: Boolean = false,
     val download: UpdateDownloadState = UpdateDownloadState.Idle,
+    val directInstall: UpdateDirectInstallState = UpdateDirectInstallState.Idle,
     val browserOpening: Boolean = false,
     val autoCheckEnabled: Boolean = true,
 ) {
     val downloading: Boolean
         get() = download is UpdateDownloadState.Downloading || download is UpdateDownloadState.Finalizing
+
+    val installingDirectly: Boolean
+        get() = directInstall is UpdateDirectInstallState.Installing
 }
 
 sealed interface UpdateFeedback {
@@ -50,4 +54,13 @@ sealed interface UpdateDownloadState {
     /** Export to the platform's final location has finished, not installation. */
     data class Completed(val file: DownloadedFile) : UpdateDownloadState
     data class Failed(val error: UpdateFailure) : UpdateDownloadState
+}
+
+sealed interface UpdateDirectInstallState {
+    data object Idle : UpdateDirectInstallState
+    data object Installing : UpdateDirectInstallState
+    data class Installed(val packageName: String, val installedVersion: String) : UpdateDirectInstallState
+    data object Cancelled : UpdateDirectInstallState
+    data class SavedToDownloads(val savedPath: String, val fileName: String, val message: String) : UpdateDirectInstallState
+    data class Failed(val message: String, val fileMissing: Boolean = false) : UpdateDirectInstallState
 }

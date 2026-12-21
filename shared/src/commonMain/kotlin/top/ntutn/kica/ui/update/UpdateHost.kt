@@ -15,12 +15,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import top.ntutn.kica.ui.modal.AppDialog
 import top.ntutn.kica.ui.modal.AppDialogSurface
 import top.ntutn.kica.ui.modal.LocalModalInteractionState
@@ -37,9 +42,13 @@ import top.ntutn.kica.ui.component.FluentButton
 import top.ntutn.kica.ui.component.FluentPrimaryButton
 import top.ntutn.kica.ui.component.FluentProgressBar
 import top.ntutn.kica.ui.component.FluentTextButton
+import top.ntutn.kica.update.UpdateDirectInstallState
 import top.ntutn.kica.update.UpdateDownloadState
 import top.ntutn.kica.update.UpdateFeedback
 import top.ntutn.kica.update.UpdateHostActions
+import top.ntutn.kica.update.UpdateInstallResult
+import top.ntutn.kica.update.UpdateInstallSessionState
+import top.ntutn.kica.update.UpdateInstallSessionStatus
 import top.ntutn.kica.update.UpdateStore
 
 /** Kept outside account-keyed content. Unmounting cancels foreground install preparation only. */
@@ -53,8 +62,22 @@ internal fun UpdateHost(
     val state by store.state.collectAsState()
     val owner = remember { ModalOwner() }
     val otherModalOpen = LocalModalInteractionState.current?.hasOtherInteractions(owner) == true
-    if (!foreground || !presentationAllowed || otherModalOpen || !state.dialogVisible) return
-    UpdateDialog(owner, onDismiss = store::dismiss) {
+    var showSessionRequest by remember { mutableIntStateOf(0) }
+    var dismissedSession by remember(showSessionRequest) { mutableStateOf<UpdateInstallSessionStatus?>(null) }
+    val session = actions.installSession
+    if (!foreground || !presentationAllowed || otherModalOpen) return
+    if (session != null && !session.acknowledged && session != dismissedSession) {
+        InstallSessionDialog(
+            owner = owner,
+            session = session,
+            actions = actions,
+            onDismissed = { dismissedSession = session },
+        )
+        return
+    }
+    if (!state.dialogVisible) return
+    val canDismiss = !state.installingDirectly
+    UpdateDialog(owner, onDismiss = { if (canDismiss) store.dismiss() }) {
         Text("应用更新", style = FluentTheme.typography.title)
         Text("当前版本 ${store.info.versionName} (${store.info.versionCode})")
         Text(store.info.targetLabel, style = FluentTheme.typography.caption)
@@ -81,11 +104,20 @@ internal fun UpdateHost(
                 Text("更新说明", style = FluentTheme.typography.bodyStrong)
                 SelectionContainer { Text(it) }
             }
-            UpdateDownloadContent(store, state.download, actions)
+            UpdateDownloadContent(
+                store = store,
+                state = state.download,
+                directInstall = state.directInstall,
+                actions = actions,
+                onViewInstallStatus = { showSessionRequest++ },
+            )
             if (state.download is UpdateDownloadState.Idle) {
                 FluentPrimaryButton(onClick = store::download, modifier = Modifier.fillMaxWidth()) { Text("下载更新") }
             }
-            if (!state.downloading && (store.info.android || state.download !is UpdateDownloadState.Completed)) {
+            val allowBrowserFallback = !state.downloading && !state.installingDirectly &&
+                state.directInstall !is UpdateDirectInstallState.Installed &&
+                (store.info.android || store.info.directDesktopInstall || state.download !is UpdateDownloadState.Completed)
+            if (allowBrowserFallback) {
                 FluentTextButton(onClick = store::browserDownload, enabled = !state.browserOpening) {
                     Text(if (state.browserOpening) "正在打开浏览器…" else "使用浏览器下载")
                 }
@@ -95,8 +127,107 @@ internal fun UpdateHost(
                 }
             }
         }
-        FluentTextButton(onClick = store::dismiss) {
-            Text(if (state.downloading) "隐藏进度（继续下载）" else "关闭")
+        if (canDismiss && state.directInstall !is UpdateDirectInstallState.Installed) {
+            FluentTextButton(onClick = store::dismiss) {
+                Text(if (state.downloading) "隐藏进度（继续下载）" else "关闭")
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstallSessionDialog(
+    owner: ModalOwner,
+    session: UpdateInstallSessionStatus,
+    actions: UpdateHostActions,
+    onDismissed: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var working by remember(session.sessionId, session.state) { mutableStateOf(false) }
+    var feedback by remember(session.sessionId, session.state) { mutableStateOf<String?>(null) }
+    val terminal = session.state.terminal
+    val needsAction = session.state == UpdateInstallSessionState.UserActionRequired ||
+        session.state == UpdateInstallSessionState.Confirming
+    val close: () -> Unit = {
+        if (!working) {
+            if (terminal) {
+                working = true
+                feedback = null
+                scope.launch {
+                    try {
+                        if (actions.acknowledgeInstall(session)) onDismissed()
+                        else feedback = "无法保存安装状态，请重试。"
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } finally {
+                        working = false
+                    }
+                }
+            } else {
+                // Hiding a pending install status does not acknowledge its eventual terminal result.
+                onDismissed()
+            }
+        }
+    }
+    UpdateDialog(owner, onDismiss = close) {
+        Text("安装更新", style = FluentTheme.typography.title)
+        Text(when (session.state) {
+            UpdateInstallSessionState.Installing -> "正在安装更新，请等待系统完成。"
+            UpdateInstallSessionState.UserActionRequired,
+            UpdateInstallSessionState.Confirming -> "系统需要你确认安装更新，请点击下方“继续安装”。"
+            UpdateInstallSessionState.Succeeded -> "更新已安装完成。"
+            UpdateInstallSessionState.Failed -> "更新安装未完成或已取消，可以重新尝试安装。"
+        })
+        if (session.state == UpdateInstallSessionState.Installing) {
+            FluentProgressBar(Modifier.fillMaxWidth())
+        }
+        feedback?.let { Text(it, color = FluentTheme.colors.system.critical) }
+        if (needsAction) {
+            FluentPrimaryButton(
+                onClick = {
+                    if (working) return@FluentPrimaryButton
+                    working = true
+                    feedback = null
+                    scope.launch {
+                        try {
+                            if (actions.continueInstall() == UpdateInstallResult.Failed) {
+                                feedback = "无法打开系统安装确认界面，请重试或取消当前安装。"
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } finally {
+                            working = false
+                        }
+                    }
+                },
+                enabled = !working,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (working) "正在打开…" else "继续安装") }
+        }
+        if (!terminal) {
+            FluentButton(
+                onClick = {
+                    if (working) return@FluentButton
+                    working = true
+                    feedback = null
+                    scope.launch {
+                        try {
+                            if (actions.cancelInstall(session.sessionId) == UpdateInstallResult.Failed) {
+                                feedback = "暂时无法取消当前安装，请稍候重试。"
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } finally {
+                            working = false
+                        }
+                    }
+                },
+                enabled = !working,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("取消安装") }
+        }
+        FluentTextButton(onClick = close, enabled = !working) {
+            Text(if (terminal) "关闭" else "隐藏")
         }
     }
 }

@@ -24,7 +24,7 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") {
             content {
                 includeGroup("com.github.zerofancy.compose-fluent-ui")
-                includeGroup("com.github.zerofancy.kmp-updater")
+                includeGroup("com.github.zerofancy.updater-suite")
             }
         }
     }
