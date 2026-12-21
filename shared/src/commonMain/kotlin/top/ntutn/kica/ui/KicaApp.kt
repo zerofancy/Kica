@@ -118,15 +118,19 @@ private fun MainContent(main: MainComponent, onLogout: () -> Unit) {
     columnState.SaveableStateProvider(section.id.name) {
         // The Children host stays in one location when reader shell/full-screen presentation changes.
         Children(stack = stack) { child ->
-            val page = child.instance
-            val render: @Composable () -> Unit = {
-                if (page.route is AppRoute.Reader) ReaderScreen(page, main::back)
-                else BrowseRouteContent(page, main::navigate, main::back, onLogout)
-            }
-            if (page.route is AppRoute.Reader) render()
-            else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                val tagActions = remember(page) { page.store { TagActionStore(page.services.library) } }
-                MainShell(section.id, main::selectSection, page.services.library, tagActions, render)
+            // Prevent ReusableContent from reusing MainShell's BoxWithConstraints CompositionContext
+            // across pages; otherwise its cached compositeKeyHashCode drifts after Reader unmounts it.
+            key(child.key) {
+                val page = child.instance
+                val render: @Composable () -> Unit = {
+                    if (page.route is AppRoute.Reader) ReaderScreen(page, main::back)
+                    else BrowseRouteContent(page, main::navigate, main::back, onLogout)
+                }
+                if (page.route is AppRoute.Reader) render()
+                else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val tagActions = remember(page) { page.store { TagActionStore(page.services.library) } }
+                    MainShell(section.id, main::selectSection, page.services.library, tagActions, render)
+                }
             }
         }
     }
